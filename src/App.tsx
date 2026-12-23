@@ -44,6 +44,8 @@ export default function App({ view }: { view: View }) {
   const [requestView, setRequestView] = useState(false);
   const [hasMaster, setHasMaster] = useState(true);
   const storageKey = useRef("");
+  const desiredSize = useRef(0);
+  const resizing = useRef(Promise.resolve());
 
   useEffect(() => {
     let alive = true, received = false;
@@ -76,6 +78,16 @@ export default function App({ view }: { view: View }) {
   const own = ownIndex < 0 ? undefined : queue.signals[ownIndex];
   const gm = identity?.role === "GM";
   const showQueue = gm && !requestView;
+  useEffect(() => {
+    if (view !== "action" || !identity) return;
+    const base = showQueue ? (queue.signals.length ? Math.min(350, 108 + 58 * queue.signals.length) : 132) : own ? 330 : 240;
+    const height = base + (error || (!showQueue && pending.length) ? 18 : 0);
+    if (desiredSize.current === height) return;
+    desiredSize.current = height;
+    resizing.current = resizing.current.catch(console.warn).then(async () => {
+      if (desiredSize.current === height) await OBR.action.setHeight(height);
+    }).catch(console.warn);
+  }, [view, identity, showQueue, queue.signals.length, own, error, pending.length]);
   function submit(intent: Intent) {
     if (!identity || !storageKey.current || pending.length) return;
     setError("");
