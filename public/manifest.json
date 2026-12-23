@@ -1,6 +1,16 @@
 {
   "name": "GM Hand Raise",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "manifest_version": 1,
-  "background_url": "/"
+  "author": "Mamniash",
+  "description": "Очередь заявок для мастера с тремя уровнями срочности",
+  "icon": "/hand.svg",
+  "background_url": "/?view=background",
+  "action": {
+    "title": "Заявки",
+    "icon": "/hand.svg",
+    "popover": "/?view=action",
+    "width": 318,
+    "height": 310
+  }
 }
