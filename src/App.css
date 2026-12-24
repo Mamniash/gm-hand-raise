@@ -30,3 +30,9 @@ button:active:not(:disabled) { transform: scale(.96); }
 .icon:hover:not(:disabled) { background: var(--hover); border-color: var(--accent); }
 .urgent .priority-label svg, .urgent[aria-pressed=true] svg { animation: pulse 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.priority-list.with-sound { grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; }
+.with-sound .priority-button { font-size: 11px; gap: 2px; }
+.with-sound .priority-button svg { width: 13px; height: 13px; }
+.sound-toggle { height: 40px; width: 32px; color: var(--muted); }
+.sound-toggle[aria-pressed=true] { color: var(--accent); }

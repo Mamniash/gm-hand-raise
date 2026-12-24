@@ -50,3 +50,10 @@ export function applyCommand(state: QueueState, command: Command, sender: Identi
   else signals = signals.filter(row => row.id !== command.signalId);
   return { signals: signals.sort(compareSignals), processed: [...state.processed, command.id].slice(-128) };
 }
+
+export function newAlerts(previous: QueueState, next: QueueState): Priority[] {
+  return next.signals.filter(signal => {
+    const old = previous.signals.find(row => row.id === signal.id);
+    return !old || priorities[signal.priority].rank > priorities[old.priority].rank;
+  }).map(signal => signal.priority);
+}

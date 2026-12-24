@@ -2,17 +2,19 @@ import OBR from "@owlbear-rodeo/sdk";
 import { useEffect, useRef, useState } from "react";
 import type { Command, HandSignal, Priority, QueueState } from "./types";
 import { emptyQueue, priorities, readQueue, safeColor } from "./queue";
-import { SIGNALS_KEY, outboxKey } from "./constants";
+import { SIGNALS_KEY, outboxKey, muteKey } from "./constants";
 import { readOutbox, writeOutbox } from "./outbox";
 import "./App.css";
 
 type Intent = { type: "raise"; priority: Priority } | { type: "cancel" } | { type: "resolve"; signalId: string };
 
-function Symbol({ name }: { name: Priority | "check" }) {
+function Symbol({ name }: { name: Priority | "check" | "sound" | "muted" }) {
   const paths = {
     normal: "M12 8v4m0 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
     important: "M12 8v4m0 4h.01M10.3 4.7 3.2 17a1.8 1.8 0 0 0 1.6 2.7h14.4a1.8 1.8 0 0 0 1.6-2.7L13.7 4.7a2 2 0 0 0-3.4 0Z",
     urgent: "m13 2-9 12h7l-1 8 10-12h-7l1-8Z",
+    sound: "M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14",
+    muted: "M3 9h4l5-4v14l-5-4H3zM16 10l5 5M21 10l-5 5",
     check: "m5 12 4 4L19 6",
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
@@ -32,6 +34,7 @@ export default function App() {
   const [identity, setIdentity] = useState<{ id: string; role: "GM" | "PLAYER" }>();
   const [queue, setQueue] = useState<QueueState>(emptyQueue);
   const [commands, setCommands] = useState<Command[]>([]);
+  const [muted, setMuted] = useState(false);
   const [error, setError] = useState("");
   const [hasMaster, setHasMaster] = useState(true);
   const storageKey = useRef("");
@@ -56,6 +59,7 @@ export default function App() {
     void Promise.all([OBR.player.getId(), OBR.player.getRole(), OBR.room.getMetadata(), OBR.theme.getTheme(), OBR.party.getPlayers()]).then(([id, role, metadata, theme, players]) => {
       if (!alive) return;
       storageKey.current = outboxKey(OBR.room.id, id);
+      setMuted(localStorage.getItem(muteKey(id)) === "1");
       setIdentity({ id, role }); updateCommands(); applyTheme(theme); updateParty(players);
       if (!received) setQueue(readQueue(metadata[SIGNALS_KEY]));
     }).catch(error => { if (alive) setError(String(error)); });
@@ -89,7 +93,7 @@ export default function App() {
   if (!identity) return <main className="surface loading">{error || "Загрузка…"}</main>;
 
   return <main className="surface">
-    <div className="priority-list" role="group" aria-label="Подать знак">
+    <div className={gm ? "priority-list with-sound" : "priority-list"} role="group" aria-label="Подать знак">
       {(Object.keys(priorities) as Priority[]).map(priority => {
         const selected = own?.priority === priority;
         return <button key={priority} className={"priority-button " + priority} type="button"
@@ -99,6 +103,14 @@ export default function App() {
           <Symbol name={priority} />{priorities[priority].label}
         </button>;
       })}
+      {gm && <button type="button" className="icon sound-toggle" aria-pressed={!muted}
+        aria-label="Звук заявок" title={muted ? "Включить звук заявок" : "Отключить звук заявок"}
+        onClick={() => {
+          localStorage.setItem(muteKey(identity.id), muted ? "0" : "1");
+          setMuted(!muted);
+        }}>
+        <Symbol name={muted ? "muted" : "sound"} />
+      </button>}
     </div>
     {queue.signals.length > 0 && <div className="queue-list" aria-label="Заявки по срочности и времени поступления">
       {queue.signals.map((signal, index) => <QueueRow key={signal.id} signal={signal} position={index + 1}

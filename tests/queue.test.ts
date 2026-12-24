@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyCommand, emptyQueue, readCommand, readQueue } from "../src/queue.ts";
+import { applyCommand, emptyQueue, newAlerts, readCommand, readQueue } from "../src/queue.ts";
 import type { Command, Identity } from "../src/types.ts";
 
 const player = (id: string, role: Identity["role"] = "PLAYER"): Identity => ({ id, connectionId: id, name: id, color: "#123456", role });
@@ -46,4 +46,16 @@ test("priority comes first, then oldest within each group, including restored qu
   assert.deepEqual(readQueue({ signals: [...state.signals].reverse() }).signals.map(row => row.id), expected);
   state = applyCommand(state, raise("7", "0", "urgent"), player("0"), 10);
   assert.deepEqual(state.signals.map(row => row.id), ["0", "2", "4", "1", "5", "3"]);
+});
+
+test("alerts only accompany new requests and increases in priority", () => {
+  const initial = applyCommand(emptyQueue(), raise("1", "Anna"), player("Anna"));
+  const urgent = applyCommand(initial, raise("2", "Anna", "urgent"), player("Anna"));
+  const second = applyCommand(urgent, raise("3", "Boris", "important"), player("Boris"));
+  assert.deepEqual(newAlerts(emptyQueue(), initial), ["normal"]);
+  assert.deepEqual(newAlerts(initial, urgent), ["urgent"]);
+  assert.deepEqual(newAlerts(urgent, second), ["important"]);
+  assert.deepEqual(newAlerts(second, second), []);
+  assert.deepEqual(newAlerts(urgent, initial), []);
+  assert.deepEqual(newAlerts(second, emptyQueue()), []);
 });
