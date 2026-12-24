@@ -6,6 +6,6 @@ import "./index.css";
 
 const view = new URLSearchParams(location.search).get("view");
 OBR.onReady(() => {
-  if (view === "action" || view === "queue") createRoot(document.getElementById("root")!).render(<App view={view} />);
+  if (view === "action") createRoot(document.getElementById("root")!).render(<App />);
   else void startBackground().catch(error => console.error("GM Hand Raise", error));
 });

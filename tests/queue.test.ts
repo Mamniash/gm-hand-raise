@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyCommand, emptyQueue, hasNewAttention, readCommand, readQueue } from "../src/queue.ts";
+import { applyCommand, emptyQueue, readCommand, readQueue } from "../src/queue.ts";
 import type { Command, Identity } from "../src/types.ts";
 
 const player = (id: string, role: Identity["role"] = "PLAYER"): Identity => ({ id, connectionId: id, name: id, color: "#123456", role });
@@ -12,8 +12,6 @@ test("queue keeps arrival order and changing priority preserves the original pla
   const three = applyCommand(two, raise("3", "Anna", "important"), player("Anna"), 300);
   assert.deepEqual(three.signals.map(row => [row.playerId, row.priority, row.createdAt]), [["Anna", "important", 100], ["Boris", "urgent", 200]]);
   assert.equal(three.signals[0].id, "1");
-  assert.equal(hasNewAttention(two.signals, three.signals), true);
-  assert.equal(hasNewAttention(three.signals, two.signals), false);
 });
 test("only a GM may resolve another player's request and an accepted command cannot be replayed", () => {
   const state = applyCommand(emptyQueue(), raise("1", "Anna"), player("Anna"));

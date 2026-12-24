@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { COMMAND_CHANNEL, QUEUE_POPOVER, SIGNALS_KEY, TOOL_ID, VIEW_CHANNEL, outboxKey } from "./constants";
-import { readQueue, emptyQueue, readCommand, applyCommand, hasNewAttention, priorities } from "./queue";
+import { COMMAND_CHANNEL, SIGNALS_KEY, TOOL_ID, outboxKey } from "./constants";
+import { readQueue, emptyQueue, readCommand, applyCommand, priorities } from "./queue";
 import { readOutbox, writeOutbox } from "./outbox";
 import type { Identity } from "./types";
 
@@ -8,9 +8,8 @@ export async function startBackground() {
   const [id, connectionId, name, color, role] = await Promise.all([OBR.player.getId(), OBR.player.getConnectionId(), OBR.player.getName(), OBR.player.getColor(), OBR.player.getRole()]);
   let me: Identity = { id, connectionId, name, color, role };
   const key = outboxKey(OBR.room.id, id);
-  let state = emptyQueue(), hidden = false, actionOpen = await OBR.action.isOpen().catch(() => false);
-  let popup: { height: number; width: number } | null = null;
-  let viewOperations = Promise.resolve(), queueOperations = Promise.resolve();
+  let state = emptyQueue();
+  let queueOperations = Promise.resolve();
   let flushing = false, lastSent = 0, lastBadge = "";
   const cleanup: (() => void)[] = [];
 
@@ -27,31 +26,6 @@ export async function startBackground() {
     lastBadge = signature;
     void OBR.action.setBadgeText(text || undefined).catch(console.warn);
     if (text) void OBR.action.setBadgeBackgroundColor(badgeColor).catch(console.warn);
-  }
-
-  function syncView() {
-    viewOperations = viewOperations.catch(console.warn).then(async () => {
-      const show = me.role === "GM" && state.signals.length > 0 && !hidden && !actionOpen;
-      if (!show) {
-        if (popup) await OBR.popover.close(QUEUE_POPOVER);
-        popup = null;
-        return;
-      }
-      const [viewportWidth, viewportHeight] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
-      if (me.role !== "GM" || !state.signals.length || hidden || actionOpen) return;
-      const width = Math.min(332, Math.max(220, viewportWidth - 24));
-      const height = Math.min(355, Math.max(122, Math.min(66 + state.signals.length * 59, viewportHeight - 100)));
-      if (!popup) {
-        await OBR.popover.open({ id: QUEUE_POPOVER, url: "/?view=queue", width, height,
-          anchorReference: "POSITION", anchorPosition: { left: viewportWidth / 2, top: 63 },
-          anchorOrigin: { horizontal: "LEFT", vertical: "TOP" }, transformOrigin: { horizontal: "CENTER", vertical: "TOP" },
-          disableClickAway: true, hidePaper: true, marginThreshold: 12 });
-      } else {
-        if (popup.width !== width) await OBR.popover.setWidth(QUEUE_POPOVER, width);
-        if (popup.height !== height) await OBR.popover.setHeight(QUEUE_POPOVER, height);
-      }
-      popup = { width, height };
-    }).catch(console.warn);
   }
 
   async function flush() {
@@ -71,10 +45,8 @@ export async function startBackground() {
 
   function updateState(metadata: Record<string, unknown>) {
     const next = readQueue(metadata[SIGNALS_KEY]);
-    if (hasNewAttention(state.signals, next.signals) || next.signals.length === 0) hidden = false;
     state = next;
     updateBadge();
-    syncView();
     void flush();
   }
 
@@ -92,16 +64,10 @@ export async function startBackground() {
       if (next !== current) await OBR.room.setMetadata({ [SIGNALS_KEY]: next });
     }).catch(console.warn);
   }));
-  cleanup.push(OBR.broadcast.onMessage(VIEW_CHANNEL, ({ data, connectionId: sender }) => {
-    if (sender !== connectionId || me.role !== "GM" || (data !== "show" && data !== "hide")) return;
-    hidden = data === "hide";
-    syncView();
-  }));
-  cleanup.push(OBR.action.onOpenChange(open => { actionOpen = open; syncView(); }));
   cleanup.push(OBR.player.onChange(player => {
     const changed = player.role !== me.role;
     me = player;
-    if (changed) { hidden = false; updateBadge(); syncView(); }
+    if (changed) updateBadge();
   }));
   let received = false;
   cleanup.push(OBR.room.onMetadataChange(metadata => { received = true; updateState(metadata); }));

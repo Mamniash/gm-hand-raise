@@ -1,10 +1,10 @@
 import type { Command, HandSignal, Identity, Priority, QueueState } from "./types";
 
 export const priorities = {
-  normal: { label: "Обычная", note: "Когда будет возможность", color: "#b99af4", rank: 0 },
-  important: { label: "Важная", note: "Нужно внимание мастера", color: "#efb958", rank: 1 },
-  urgent: { label: "Срочная", note: "Нужно прерваться", color: "#ff7b88", rank: 2 },
-} satisfies Record<Priority, { label: string; note: string; color: string; rank: number }>;
+  normal: { label: "Обычная", color: "#b99af4", rank: 0 },
+  important: { label: "Важная", color: "#efb958", rank: 1 },
+  urgent: { label: "Срочная", color: "#ff7b88", rank: 2 },
+} satisfies Record<Priority, { label: string; color: string; rank: number }>;
 
 export const emptyQueue = (): QueueState => ({ signals: [], processed: [] });
 const string = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 160;
@@ -45,11 +45,4 @@ export function applyCommand(state: QueueState, command: Command, sender: Identi
   } else if (command.type === "cancel") signals = signals.filter(row => row.playerId !== sender.id);
   else signals = signals.filter(row => row.id !== command.signalId);
   return { signals, processed: [...state.processed, command.id].slice(-128) };
-}
-
-export function hasNewAttention(before: HandSignal[], after: HandSignal[]) {
-  return after.some(row => {
-    const old = before.find(item => item.id === row.id);
-    return !old || priorities[row.priority].rank > priorities[old.priority].rank;
-  });
 }
