@@ -6,12 +6,12 @@ import type { Command, Identity } from "../src/types.ts";
 const player = (id: string, role: Identity["role"] = "PLAYER"): Identity => ({ id, connectionId: id, name: id, color: "#123456", role });
 const raise = (id: string, playerId: string, priority: "normal" | "important" | "urgent" = "normal"): Command => ({ id, playerId, type: "raise", priority });
 
-test("queue keeps arrival order and changing priority preserves the original place", () => {
+test("changing priority preserves the arrival time and updates position", () => {
   const one = applyCommand(emptyQueue(), raise("1", "Anna"), player("Anna"), 100);
   const two = applyCommand(one, raise("2", "Boris", "urgent"), player("Boris"), 200);
   const three = applyCommand(two, raise("3", "Anna", "important"), player("Anna"), 300);
-  assert.deepEqual(three.signals.map(row => [row.playerId, row.priority, row.createdAt]), [["Anna", "important", 100], ["Boris", "urgent", 200]]);
-  assert.equal(three.signals[0].id, "1");
+  assert.deepEqual(three.signals.map(row => [row.playerId, row.priority, row.createdAt]), [["Boris", "urgent", 200], ["Anna", "important", 100]]);
+  assert.equal(three.signals[1].id, "1");
 });
 test("only a GM may resolve another player's request and an accepted command cannot be replayed", () => {
   const state = applyCommand(emptyQueue(), raise("1", "Anna"), player("Anna"));
@@ -28,8 +28,22 @@ test("cancellation is limited to the sender and rejoining goes to the back", () 
   let state = applyCommand(emptyQueue(), raise("1", "Anna"), player("Anna"));
   state = applyCommand(state, raise("2", "Boris"), player("Boris"));
   state = applyCommand(state, { id: "3", playerId: "Anna", type: "cancel" }, player("Anna"));
-  state = applyCommand(state, raise("4", "Anna", "urgent"), player("Anna"));
+  state = applyCommand(state, raise("4", "Anna"), player("Anna"));
   assert.deepEqual(state.signals.map(row => row.playerId), ["Boris", "Anna"]);
   assert.equal(readCommand({ id: "oops", playerId: "a", type: "raise", priority: "other" }), undefined);
   assert.deepEqual(readQueue(null), emptyQueue());
+});
+
+test("priority comes first, then oldest within each group, including restored queues", () => {
+  let state = emptyQueue();
+  const levels = ["normal", "important", "urgent", "normal", "urgent", "important"] as const;
+  levels.forEach((level, index) => {
+    const id = String(index);
+    state = applyCommand(state, raise(id, id, level), player(id), index);
+  });
+  const expected = ["2", "4", "1", "5", "0", "3"];
+  assert.deepEqual(state.signals.map(row => row.id), expected);
+  assert.deepEqual(readQueue({ signals: [...state.signals].reverse() }).signals.map(row => row.id), expected);
+  state = applyCommand(state, raise("7", "0", "urgent"), player("0"), 10);
+  assert.deepEqual(state.signals.map(row => row.id), ["0", "2", "4", "1", "5", "3"]);
 });

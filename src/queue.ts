@@ -11,12 +11,16 @@ const string = (value: unknown): value is string => typeof value === "string" &&
 export const isPriority = (value: unknown): value is Priority => typeof value === "string" && Object.hasOwn(priorities, value);
 export const safeColor = (value: string) => /^#[0-9a-f]{3,8}$/i.test(value) ? value : "#b99af4";
 
+function compareSignals(a: HandSignal, b: HandSignal) {
+  return priorities[b.priority].rank - priorities[a.priority].rank || a.createdAt - b.createdAt;
+}
+
 export function readQueue(value: unknown): QueueState {
   if (!value || typeof value !== "object") return emptyQueue();
   const state = value as QueueState;
   return {
     signals: Array.isArray(state.signals) ? state.signals.filter(row => row && string(row.id) && string(row.playerId) &&
-      typeof row.playerName === "string" && typeof row.color === "string" && isPriority(row.priority) && Number.isSafeInteger(row.createdAt) && row.createdAt >= 0 && row.createdAt <= 8640000000000000) : [],
+      typeof row.playerName === "string" && typeof row.color === "string" && isPriority(row.priority) && Number.isSafeInteger(row.createdAt) && row.createdAt >= 0 && row.createdAt <= 8640000000000000).sort(compareSignals) : [],
     processed: Array.isArray(state.processed) ? state.processed.filter(string).slice(-128) : [],
   };
 }
@@ -30,7 +34,7 @@ export function readCommand(value: unknown): Command | undefined {
   if (c.type === "resolve" && string(c.signalId)) return c;
 }
 
-// The current GM assigns the actual position when processing a request.
+// Changing priority preserves the original arrival time.
 export function applyCommand(state: QueueState, command: Command, sender: Identity, now = Date.now()): QueueState {
   if (sender.id !== command.playerId || state.processed.includes(command.id) || (command.type === "resolve" && sender.role !== "GM")) return state;
   let signals = state.signals;
@@ -44,5 +48,5 @@ export function applyCommand(state: QueueState, command: Command, sender: Identi
     }
   } else if (command.type === "cancel") signals = signals.filter(row => row.playerId !== sender.id);
   else signals = signals.filter(row => row.id !== command.signalId);
-  return { signals, processed: [...state.processed, command.id].slice(-128) };
+  return { signals: signals.sort(compareSignals), processed: [...state.processed, command.id].slice(-128) };
 }

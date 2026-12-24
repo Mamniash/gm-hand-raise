@@ -100,7 +100,7 @@ export default function App() {
         </button>;
       })}
     </div>
-    {queue.signals.length > 0 && <div className="queue-list" aria-label="Заявки по порядку поступления">
+    {queue.signals.length > 0 && <div className="queue-list" aria-label="Заявки по срочности и времени поступления">
       {queue.signals.map((signal, index) => <QueueRow key={signal.id} signal={signal} position={index + 1}
         disabled={pending.length > 0} resolve={gm ? () => submit({ type: "resolve", signalId: signal.id }) : undefined} />)}
     </div>}
