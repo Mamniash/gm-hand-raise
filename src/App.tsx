@@ -2,7 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { useEffect, useRef, useState } from "react";
 import type { Command, HandSignal, Priority, QueueState } from "./types";
 import { emptyQueue, priorities, readQueue, safeColor } from "./queue";
-import { SIGNALS_KEY, outboxKey, muteKey } from "./constants";
+import { SIGNALS_KEY, outboxKey, muteKey, isMuted } from "./constants";
 import { readOutbox, writeOutbox } from "./outbox";
 import "./App.css";
 
@@ -34,7 +34,7 @@ export default function App() {
   const [identity, setIdentity] = useState<{ id: string; role: "GM" | "PLAYER" }>();
   const [queue, setQueue] = useState<QueueState>(emptyQueue);
   const [commands, setCommands] = useState<Command[]>([]);
-  const [muted, setMuted] = useState(false);
+  const [savedMute, setSavedMute] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [hasMaster, setHasMaster] = useState(true);
   const storageKey = useRef("");
@@ -59,11 +59,14 @@ export default function App() {
     void Promise.all([OBR.player.getId(), OBR.player.getRole(), OBR.room.getMetadata(), OBR.theme.getTheme(), OBR.party.getPlayers()]).then(([id, role, metadata, theme, players]) => {
       if (!alive) return;
       storageKey.current = outboxKey(OBR.room.id, id);
-      setMuted(localStorage.getItem(muteKey(id)) === "1");
+      setSavedMute(localStorage.getItem(muteKey(id)));
       setIdentity({ id, role }); updateCommands(); applyTheme(theme); updateParty(players);
       if (!received) setQueue(readQueue(metadata[SIGNALS_KEY]));
     }).catch(error => { if (alive) setError(String(error)); });
-    const storage = (event: StorageEvent) => { if (event.key === storageKey.current) updateCommands(); };
+    const storage = (event: StorageEvent) => {
+      if (event.key === storageKey.current) updateCommands();
+      if (event.key === muteKey(OBR.player.id)) setSavedMute(event.newValue);
+    };
     window.addEventListener("storage", storage);
     return () => { alive = false; offQueue(); offTheme(); offParty(); offPlayer(); window.removeEventListener("storage", storage); };
   }, []);
@@ -74,7 +77,9 @@ export default function App() {
   const status = error || (pending.length && !hasMaster && !gm ? "Жду подключения мастера" : "");
   useEffect(() => {
     if (!identity) return;
-    const height = 68 + Math.min(5, queue.signals.length) * 41 + (status ? 24 : 0);
+    const rows = Math.min(5, queue.signals.length);
+    // 9px padding on both sides, then an 8px gap and 37px rows separated by 4px.
+    const height = 58 + (rows ? 8 + rows * 37 + (rows - 1) * 4 : 0) + (status ? 24 : 0);
     if (desiredSize.current === height) return;
     desiredSize.current = height;
     resizing.current = resizing.current.catch(console.warn).then(async () => {
@@ -92,8 +97,9 @@ export default function App() {
   }
   if (!identity) return <main className="surface loading">{error || "Загрузка…"}</main>;
 
+  const muted = isMuted(identity.role, savedMute);
   return <main className="surface">
-    <div className={gm ? "priority-list with-sound" : "priority-list"} role="group" aria-label="Подать знак">
+    <div className="priority-list" role="group" aria-label="Подать знак">
       {(Object.keys(priorities) as Priority[]).map(priority => {
         const selected = own?.priority === priority;
         return <button key={priority} className={"priority-button " + priority} type="button"
@@ -103,14 +109,15 @@ export default function App() {
           <Symbol name={priority} />{priorities[priority].label}
         </button>;
       })}
-      {gm && <button type="button" className="icon sound-toggle" aria-pressed={!muted}
+      <button type="button" className="sound-toggle" aria-pressed={!muted}
         aria-label="Звук заявок" title={muted ? "Включить звук заявок" : "Отключить звук заявок"}
         onClick={() => {
-          localStorage.setItem(muteKey(identity.id), muted ? "0" : "1");
-          setMuted(!muted);
+          const next = muted ? "0" : "1";
+          localStorage.setItem(muteKey(identity.id), next);
+          setSavedMute(next);
         }}>
         <Symbol name={muted ? "muted" : "sound"} />
-      </button>}
+      </button>
     </div>
     {queue.signals.length > 0 && <div className="queue-list" aria-label="Заявки по срочности и времени поступления">
       {queue.signals.map((signal, index) => <QueueRow key={signal.id} signal={signal} position={index + 1}

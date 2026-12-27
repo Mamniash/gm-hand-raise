@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isMuted } from "../src/constants.ts";
 import { applyCommand, emptyQueue, newAlerts, readCommand, readQueue } from "../src/queue.ts";
 import type { Command, Identity } from "../src/types.ts";
 
@@ -58,4 +59,13 @@ test("alerts only accompany new requests and increases in priority", () => {
   assert.deepEqual(newAlerts(second, second), []);
   assert.deepEqual(newAlerts(urgent, initial), []);
   assert.deepEqual(newAlerts(second, emptyQueue()), []);
+});
+
+test("sound uses role defaults until a participant saves a preference", () => {
+  assert.equal(isMuted("GM", null), false);
+  assert.equal(isMuted("PLAYER", null), true);
+  for (const role of ["GM", "PLAYER"] as const) {
+    assert.equal(isMuted(role, "0"), false);
+    assert.equal(isMuted(role, "1"), true);
+  }
 });

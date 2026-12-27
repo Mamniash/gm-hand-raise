@@ -1,8 +1,8 @@
-.surface { height: 100%; display: flex; flex-direction: column; padding: 9px; gap: 8px; min-height: 0; background: var(--paper); }
+.surface { height: 100%; display: flex; flex-direction: column; padding: 9px; gap: 8px; min-height: 0; background: var(--paper); user-select: none; }
 .loading { display: grid; place-items: center; color: var(--muted); }
 svg { display: block; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 button { cursor: pointer; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 110ms ease; touch-action: manipulation; }
-button:active:not(:disabled) { transform: scale(.96); }
+button:active:not(:disabled) { transform: scale(.97); }
 .icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; flex: none; border: 1px solid var(--border); background: var(--paper); border-radius: 8px; }
 .icon:disabled { opacity: .46; }
 .normal { --priority: var(--accent); }
@@ -15,24 +15,62 @@ button:active:not(:disabled) { transform: scale(.96); }
 .priority-label { color: var(--priority); display: inline-flex; gap: 4px; align-items: center; font-size: 11px; font-weight: 650; }
 .priority-label svg { width: 13px; height: 13px; }
 .complete { color: var(--accent); }
-.status { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.status { line-height: 16px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 @keyframes appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-.priority-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.priority-button { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 3px; height: 40px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; font-weight: 650; }
-.priority-button svg { color: var(--priority); width: 15px; height: 15px; }
-.priority-button:hover:not(:disabled), .priority-button[aria-pressed=true] { border-color: var(--priority); background: color-mix(in srgb, var(--priority) 15%, var(--paper)); }
+.priority-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 34px;
+  flex: none;
+  gap: 5px;
+}
+
+.priority-button,
+.sound-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.priority-button svg {
+  color: var(--priority);
+  width: 14px;
+  height: 14px;
+  transition: transform 140ms ease;
+}
+
+.sound-toggle {
+  --priority: var(--accent);
+  color: var(--muted);
+}
+
+.sound-toggle svg { width: 17px; height: 17px; }
+.sound-toggle[aria-pressed=true] { color: var(--accent); }
+.priority-list button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--priority) 65%, var(--border));
+  background: color-mix(in srgb, var(--priority) 12%, var(--surface));
+}
+.priority-button:hover:not(:disabled) svg { transform: translateY(-1px); }
+.priority-list button[aria-pressed=true] {
+  border-color: var(--priority);
+  background: color-mix(in srgb, var(--priority) 18%, var(--paper));
+}
 .priority-button[aria-pressed=true] { color: var(--priority); }
 .priority-button:disabled { opacity: .7; }
-.queue-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
+
+.queue-list { min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
 .queue-row { display: flex; align-items: center; gap: 7px; padding: 4px 6px; flex: 0 0 37px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--priority); animation: appear 160ms ease both; }
 .queue-row strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .icon:hover:not(:disabled) { background: var(--hover); border-color: var(--accent); }
-.urgent .priority-label svg, .urgent[aria-pressed=true] svg { animation: pulse 1.8s ease-in-out infinite; }
+.urgent .priority-label svg, .urgent[aria-pressed=true] svg { animation: pulse 500ms ease-in-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-
-.priority-list.with-sound { grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; }
-.with-sound .priority-button { font-size: 11px; gap: 2px; }
-.with-sound .priority-button svg { width: 13px; height: 13px; }
-.sound-toggle { height: 40px; width: 32px; color: var(--muted); }
-.sound-toggle[aria-pressed=true] { color: var(--accent); }

@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { COMMAND_CHANNEL, SIGNALS_KEY, TOOL_ID, outboxKey, muteKey } from "./constants";
+import { COMMAND_CHANNEL, SIGNALS_KEY, TOOL_ID, outboxKey, muteKey, isMuted } from "./constants";
 import { readQueue, emptyQueue, readCommand, applyCommand, priorities, newAlerts } from "./queue";
 import { readOutbox, writeOutbox } from "./outbox";
 import type { Identity } from "./types";
@@ -46,7 +46,7 @@ export async function startBackground() {
   let initialized = false;
   function updateState(metadata: Record<string, unknown>) {
     const next = readQueue(metadata[SIGNALS_KEY]);
-    if (initialized && me.role === "GM" && localStorage.getItem(muteKey(id)) !== "1") {
+    if (initialized && !isMuted(me.role, localStorage.getItem(muteKey(id)))) {
       for (const priority of newAlerts(state, next)) {
         const sound = new Audio("/alerts/" + priority + ".mp3");
         sound.volume = 0.22;
